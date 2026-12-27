@@ -1339,10 +1339,10 @@
       // ---------- Pseudo-3D Endless Road ----------
       const SEGMENT_LENGTH = 200;
       const ROAD_WIDTH = 2500; // Wide 4-lane highway
-      const DRAW_DISTANCE = 210;
+      const DRAW_DISTANCE = 320;
       const LANE_CENTERS = [-0.72, -0.24, 0.24, 0.72]; // 4 clean lanes
-      const CAMERA_HEIGHT = 1120;
-      const CAMERA_DEPTH = 0.84;
+      const CAMERA_HEIGHT = 1420;
+      const CAMERA_DEPTH = 0.78;
       const MAX_SPEED = 14800; // ~330 km/h top speed
       const ZONE_LEN_KM = 1.8;
 
@@ -1368,8 +1368,8 @@
         curCurve += (nextCurve - curCurve) * 0.045;
 
         if (--hillTimer <= 0) {
-          hillTimer = 55 + Math.floor(Math.random() * 65);
-          nextHill = (Math.random() - 0.5) * 46 * zone.hillScale;
+          hillTimer = 60 + Math.floor(Math.random() * 70);
+          nextHill = (Math.random() - 0.5) * 28 * zone.hillScale;
         }
         curHill += (nextHill - curHill) * 0.035;
         curY += curHill;
@@ -1426,7 +1426,9 @@
       const SOFT_CAR_GAP = 1450;
 
       function spawnTrafficAhead(playerZ, zone) {
-        const horizonZ = playerZ + DRAW_DISTANCE * SEGMENT_LENGTH * 0.92;
+        const minSpawnZ = playerZ + DRAW_DISTANCE * SEGMENT_LENGTH * 0.72;
+        const horizonZ = playerZ + DRAW_DISTANCE * SEGMENT_LENGTH * 0.96;
+        if (nextSpawnZ < minSpawnZ) nextSpawnZ = minSpawnZ;
         while (nextSpawnZ < horizonZ && traffic.length < MAX_TRAFFIC) {
           const laneIdx = Math.floor(Math.random() * 4);
           const oncoming = zone.twoWay && laneIdx === 0;
@@ -1438,9 +1440,9 @@
           const spdNorm = Math.min(0.56, Math.max(0.22, baseSpd * laneBias));
 
           // Ensure generous spacing and prevent cars overlapping in the same lane
-          const nearbyAny = traffic.filter(c => Math.abs(c.z - nextSpawnZ) < 1650);
+          const nearbyAny = traffic.filter(c => Math.abs(c.z - nextSpawnZ) < 1800);
           const laneClear = !traffic.some(c =>
-            c.laneIdx === laneIdx && (c.oncoming !== oncoming || Math.abs(c.z - nextSpawnZ) < 3000)
+            c.laneIdx === laneIdx && (c.oncoming !== oncoming || Math.abs(c.z - nextSpawnZ) < 3400)
           );
           if (nearbyAny.length < 2 && laneClear) {
             const worldSpeed = (oncoming ? -spdNorm * 0.68 : spdNorm) * MAX_SPEED;
@@ -1458,10 +1460,8 @@
               nearMissed: false
             });
           }
-          nextSpawnZ += 1750 + Math.random() * 2100;
+          nextSpawnZ += 1950 + Math.random() * 2300;
         }
-        // Keep spawn cursor from falling behind if capped at MAX_TRAFFIC
-        if (nextSpawnZ < playerZ + 4200) nextSpawnZ = playerZ + 4200;
       }
 
       // ---------- Game State ----------
@@ -1553,7 +1553,7 @@
         traffic = [];
         sparks.length = 0;
         crackLines = [];
-        nextSpawnZ = 3400;
+        nextSpawnZ = 14000;
         player.x = 0.24;
         player.z = 0;
         player.distKm = 0;
@@ -1573,6 +1573,7 @@
         player.hitstop = 0;
         hudDist.textContent = "0.00";
         hudZone.textContent = ZONES[save.startZone].name;
+        // Pre-populate road ahead from 14000 units out to horizon so launch view is scenic and clear
         spawnTrafficAhead(0, ZONES[save.startZone]);
       }
 
@@ -1959,7 +1960,7 @@
       function drawTrafficCar(car, x, y, scale, night) {
         const w = scale * ROAD_WIDTH * width * car.wFactor * 0.44;
         const h = w * car.hFactor * 1.15;
-        if (w < 5) return;
+        if (w < 2.2) return;
 
         // Ground shadow
         ctx.fillStyle = "rgba(0,0,0,0.42)";
