@@ -1540,7 +1540,7 @@
         traffic = [];
         sparks.length = 0;
         crackLines = [];
-        nextSpawnZ = 2800;
+        nextSpawnZ = 3400;
         player.x = 0.24;
         player.z = 0;
         player.distKm = 0;
@@ -1746,13 +1746,56 @@
         const zone = ZONES[player.zoneIdx];
         spawnTrafficAhead(player.z, zone);
 
-        // Update traffic & check collisions + near misses
+        // Update traffic positions & prune behind player
         for (let i = traffic.length - 1; i >= 0; i--) {
           const car = traffic[i];
+          // Gradually recover toward cruising target speed
+          car.speed += (car.targetSpeed - car.speed) * Math.min(1, dt * 1.4);
           car.z += car.speed * dt;
-          const dz = car.z - player.z;
-          if (dz < -600) { traffic.splice(i, 1); continue; }
+          if (car.z - player.z < -700) {
+            traffic.splice(i, 1);
+          }
+        }
 
+        // Prevent vehicle-to-vehicle overlap within each lane (speed matching + hard gap)
+        for (let lane = 0; lane < 4; lane++) {
+          const forward = traffic.filter(c => c.laneIdx === lane && !c.oncoming).sort((a, b) => b.z - a.z);
+          for (let i = 1; i < forward.length; i++) {
+            const lead = forward[i - 1];
+            const trail = forward[i];
+            const gap = lead.z - trail.z;
+            if (gap < SOFT_CAR_GAP) {
+              if (trail.speed > lead.speed) {
+                trail.speed += (lead.speed - trail.speed) * Math.min(1, dt * 6);
+              }
+              if (gap < HARD_CAR_GAP) {
+                trail.z = lead.z - HARD_CAR_GAP;
+                if (trail.speed > lead.speed) trail.speed = lead.speed;
+              }
+            }
+          }
+
+          const oncomingCars = traffic.filter(c => c.laneIdx === lane && c.oncoming).sort((a, b) => a.z - b.z);
+          for (let i = 1; i < oncomingCars.length; i++) {
+            const lead = oncomingCars[i - 1]; // moving toward -Z, so smaller z is ahead
+            const trail = oncomingCars[i];
+            const gap = trail.z - lead.z;
+            if (gap < SOFT_CAR_GAP) {
+              if (trail.speed < lead.speed) {
+                trail.speed += (lead.speed - trail.speed) * Math.min(1, dt * 6);
+              }
+              if (gap < HARD_CAR_GAP) {
+                trail.z = lead.z + HARD_CAR_GAP;
+                if (trail.speed < lead.speed) trail.speed = lead.speed;
+              }
+            }
+          }
+        }
+
+        // Check player collisions + near misses
+        for (let i = 0; i < traffic.length; i++) {
+          const car = traffic[i];
+          const dz = car.z - player.z;
           const dx = Math.abs(car.offset - player.x);
           // Collision hitbox in world units
           if (dz > -60 && dz < 210 && dx < car.wFactor * 0.78) {
