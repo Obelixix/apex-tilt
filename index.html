@@ -1428,8 +1428,8 @@
       const SOFT_CAR_GAP = 1450;
 
       function spawnTrafficAhead(playerZ, zone) {
-        const minSpawnZ = playerZ + DRAW_DISTANCE * SEGMENT_LENGTH * 0.84;
-        const horizonZ = playerZ + DRAW_DISTANCE * SEGMENT_LENGTH * 0.98;
+        const minSpawnZ = playerZ + DRAW_DISTANCE * SEGMENT_LENGTH * 0.55;
+        const horizonZ = playerZ + DRAW_DISTANCE * SEGMENT_LENGTH * 0.85;
         if (nextSpawnZ < minSpawnZ) nextSpawnZ = minSpawnZ;
         while (nextSpawnZ < horizonZ && traffic.length < MAX_TRAFFIC) {
           const laneIdx = Math.floor(Math.random() * 4);
@@ -2253,7 +2253,7 @@
                 const cs = seg.p1.screen.scale + (seg.p2.screen.scale - seg.p1.screen.scale) * t;
                 const dz = car.z - player.z;
                 // Smooth fade in out of the horizon so cars never flash/pop when spawning
-                const alpha = Math.max(0, Math.min(1, (farZ * 0.96 - dz) / (farZ * 0.18)));
+                const alpha = Math.max(0, Math.min(1, (farZ * 0.88 - dz) / (farZ * 0.16)));
                 drawTrafficCar(car, cx + car.offset * cw, cy, cs, ZONES[seg.zoneIdx].night, alpha);
               }
             }
