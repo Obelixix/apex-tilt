@@ -1339,11 +1339,11 @@
       // ---------- Pseudo-3D Endless Road ----------
       const SEGMENT_LENGTH = 200;
       const ROAD_WIDTH = 2500; // Wide 4-lane highway
-      const DRAW_DISTANCE = 320;
+      const DRAW_DISTANCE = 420;
       const LANE_CENTERS = [-0.72, -0.24, 0.24, 0.72]; // 4 clean lanes
-      const CAMERA_HEIGHT = 1420;
+      const CAMERA_HEIGHT = 1520;
       const CAMERA_DEPTH = 0.78;
-      const MAX_SPEED = 14800; // ~330 km/h top speed
+      const MAX_SPEED = 11800; // Readable high-speed highway feel
       const ZONE_LEN_KM = 1.8;
 
       const segments = [];
@@ -1362,25 +1362,27 @@
         const zone = ZONES[zIdx];
 
         if (--curveTimer <= 0) {
-          curveTimer = 45 + Math.floor(Math.random() * 55);
-          nextCurve = (Math.random() < 0.35 ? 0 : (Math.random() - 0.5) * 4.2 * zone.curveScale);
+          curveTimer = 55 + Math.floor(Math.random() * 65);
+          nextCurve = (Math.random() < 0.35 ? 0 : (Math.random() - 0.5) * 3.6 * zone.curveScale);
         }
-        curCurve += (nextCurve - curCurve) * 0.045;
+        curCurve += (nextCurve - curCurve) * 0.04;
 
         if (--hillTimer <= 0) {
-          hillTimer = 60 + Math.floor(Math.random() * 70);
-          nextHill = (Math.random() - 0.5) * 28 * zone.hillScale;
+          hillTimer = 80 + Math.floor(Math.random() * 90);
+          // Very gentle rolling sweeps so crests never hide approaching cars
+          nextHill = (Math.random() - 0.5) * 14 * zone.hillScale;
         }
-        curHill += (nextHill - curHill) * 0.035;
+        curHill += (nextHill - curHill) * 0.03;
         curY += curHill;
 
-        const light = Math.floor(idx / 3) % 2 === 0;
+        // Long crisp highway lane dash cadence (no rapid strobing)
+        const dashOn = (idx % 10) < 3;
         const sprites = [];
-        if (idx % 9 === 0) {
+        if (idx % 12 === 0) {
           sprites.push({ offset: -1.32, type: zone.prop, seed: (idx * 37) % 100 });
           sprites.push({ offset: 1.32, type: zone.prop, seed: (idx * 53 + 19) % 100 });
         }
-        if (idx % 52 === 8 && (zIdx === 0 || zIdx === 3)) {
+        if (idx % 64 === 8 && (zIdx === 0 || zIdx === 3)) {
           sprites.push({ offset: 0, type: "gantry" });
         }
 
@@ -1390,7 +1392,7 @@
           p1: { world: { x: 0, y: curY - curHill, z: idx * SEGMENT_LENGTH }, camera: {}, screen: {} },
           p2: { world: { x: 0, y: curY, z: (idx + 1) * SEGMENT_LENGTH }, camera: {}, screen: {} },
           curve: curCurve,
-          light,
+          light: dashOn,
           sprites
         });
         if (segments.length > DRAW_DISTANCE + 40) segments.shift();
@@ -1426,8 +1428,8 @@
       const SOFT_CAR_GAP = 1450;
 
       function spawnTrafficAhead(playerZ, zone) {
-        const minSpawnZ = playerZ + DRAW_DISTANCE * SEGMENT_LENGTH * 0.72;
-        const horizonZ = playerZ + DRAW_DISTANCE * SEGMENT_LENGTH * 0.96;
+        const minSpawnZ = playerZ + DRAW_DISTANCE * SEGMENT_LENGTH * 0.84;
+        const horizonZ = playerZ + DRAW_DISTANCE * SEGMENT_LENGTH * 0.98;
         if (nextSpawnZ < minSpawnZ) nextSpawnZ = minSpawnZ;
         while (nextSpawnZ < horizonZ && traffic.length < MAX_TRAFFIC) {
           const laneIdx = Math.floor(Math.random() * 4);
@@ -1957,10 +1959,13 @@
         }
       }
 
-      function drawTrafficCar(car, x, y, scale, night) {
+      function drawTrafficCar(car, x, y, scale, night, alpha = 1) {
         const w = scale * ROAD_WIDTH * width * car.wFactor * 0.44;
         const h = w * car.hFactor * 1.15;
-        if (w < 2.2) return;
+        if (w < 1.8 || alpha <= 0.02) return;
+
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
 
         // Ground shadow
         ctx.fillStyle = "rgba(0,0,0,0.42)";
@@ -1974,7 +1979,7 @@
         // Body
         ctx.fillStyle = car.color;
         ctx.beginPath();
-        ctx.roundRect(x - w * 0.48, y - h * 0.76, w * 0.96, h * 0.58, Math.max(2, w * 0.08));
+        ctx.roundRect(x - w * 0.48, y - h * 0.76, w * 0.96, h * 0.58, Math.max(1.5, w * 0.08));
         ctx.fill();
 
         // Cabin
@@ -1982,28 +1987,33 @@
         const cabW = car.kind === "van" ? w * 0.88 : w * 0.72;
         ctx.fillStyle = car.kind === "van" ? car.color : "#1e2833";
         ctx.beginPath();
-        ctx.roundRect(x - cabW / 2, y - h * 0.7 - cabH * 0.75, cabW, cabH, Math.max(2, w * 0.08));
+        ctx.roundRect(x - cabW / 2, y - h * 0.7 - cabH * 0.75, cabW, cabH, Math.max(1.5, w * 0.08));
         ctx.fill();
 
-        if (car.kind === "van") {
+        if (car.kind === "van" && w > 10) {
           ctx.fillStyle = "rgba(0,0,0,0.22)";
           ctx.fillRect(x - w * 0.015, y - h * 0.98, w * 0.03, h * 0.65);
         }
 
-        // Lights (oncoming show warm/white headlights, same-direction show red taillights)
-        if (car.oncoming) {
-          ctx.fillStyle = "#fff6cc";
-          ctx.shadowColor = "#fff3b0"; ctx.shadowBlur = night ? 18 : 6;
-          ctx.fillRect(x - w * 0.42, y - h * 0.52, w * 0.2, Math.max(2.5, h * 0.14));
-          ctx.fillRect(x + w * 0.22, y - h * 0.52, w * 0.2, Math.max(2.5, h * 0.14));
-          ctx.shadowBlur = 0;
-        } else {
-          ctx.fillStyle = "#ff3131";
-          ctx.shadowColor = "#ff3131"; ctx.shadowBlur = night ? 14 : 3;
-          ctx.fillRect(x - w * 0.42, y - h * 0.56, w * 0.22, Math.max(2.5, h * 0.13));
-          ctx.fillRect(x + w * 0.2, y - h * 0.56, w * 0.22, Math.max(2.5, h * 0.13));
-          ctx.shadowBlur = 0;
+        // Lights scaled smoothly so distant cars never flash bright blocks
+        if (w > 6) {
+          const lightH = Math.max(1, h * 0.12);
+          const useGlow = night && w > 18;
+          if (car.oncoming) {
+            ctx.fillStyle = "#fff6cc";
+            if (useGlow) { ctx.shadowColor = "#fff3b0"; ctx.shadowBlur = 14; }
+            ctx.fillRect(x - w * 0.42, y - h * 0.52, w * 0.2, lightH);
+            ctx.fillRect(x + w * 0.22, y - h * 0.52, w * 0.2, lightH);
+            if (useGlow) ctx.shadowBlur = 0;
+          } else {
+            ctx.fillStyle = "#ff3131";
+            if (useGlow) { ctx.shadowColor = "#ff3131"; ctx.shadowBlur = 12; }
+            ctx.fillRect(x - w * 0.42, y - h * 0.56, w * 0.22, lightH);
+            ctx.fillRect(x + w * 0.2, y - h * 0.56, w * 0.22, lightH);
+            if (useGlow) ctx.shadowBlur = 0;
+          }
         }
+        ctx.restore();
       }
 
       // ---------- First-Person Cockpit Interior ----------
@@ -2197,26 +2207,26 @@
             if (seg.p1.camera.z <= CAMERA_DEPTH || seg.p2.screen.y >= seg.p1.screen.y || seg.p2.screen.y >= maxY) continue;
             visible.push(seg);
             maxY = seg.p2.screen.y;
+            // Pass 1: Smooth unified terrain (eliminates high-speed flashing/strobing)
             const z = ZONES[seg.zoneIdx];
-            ctx.fillStyle = seg.light ? z.groundL : z.groundD;
+            ctx.fillStyle = z.groundD;
             ctx.fillRect(-width * 0.3, Math.floor(seg.p2.screen.y), width * 1.6, Math.ceil(seg.p1.screen.y) - Math.floor(seg.p2.screen.y) + 1);
           }
 
-          // Pass 2: Asphalt, shoulders & 4-lane markings (cleanly layered on top of grass)
+          // Pass 2: Smooth asphalt, solid edge lines & dashed 4-lane markings
           for (let i = visible.length - 1; i >= 0; i--) {
             const seg = visible[i];
             const z = ZONES[seg.zoneIdx];
             const x1 = seg.p1.screen.x, w1 = seg.p1.screen.w, py1 = Math.ceil(seg.p1.screen.y) + 0.5;
             const x2 = seg.p2.screen.x, w2 = seg.p2.screen.w, py2 = Math.floor(seg.p2.screen.y) - 0.5;
-            const sh1 = w1 * 0.09, sh2 = w2 * 0.09;
-            const sCol = seg.light ? z.shoulderL : z.shoulderD;
-            poly(x1 - w1 - sh1, py1, x1 - w1, py1, x2 - w2, py2, x2 - w2 - sh2, py2, sCol);
-            poly(x1 + w1, py1, x1 + w1 + sh1, py1, x2 + w2 + sh2, py2, x2 + w2, py2, sCol);
-            poly(x1 - w1, py1, x1 + w1, py1, x2 + w2, py2, x2 - w2, py2, seg.light ? z.roadL : z.roadD);
+            const sh1 = w1 * 0.055, sh2 = w2 * 0.055;
+            poly(x1 - w1 - sh1, py1, x1 - w1, py1, x2 - w2, py2, x2 - w2 - sh2, py2, z.shoulderL);
+            poly(x1 + w1, py1, x1 + w1 + sh1, py1, x2 + w2 + sh2, py2, x2 + w2, py2, z.shoulderL);
+            poly(x1 - w1, py1, x1 + w1, py1, x2 + w2, py2, x2 - w2, py2, z.roadD);
 
-            // 4-lane dashed markings
+            // Clean dashed 4-lane markings (give smooth sense of speed without strobing)
             if (seg.light) {
-              const lw1 = w1 * 0.016, lw2 = w2 * 0.016;
+              const lw1 = w1 * 0.014, lw2 = w2 * 0.014;
               [-0.48, 0, 0.48].forEach(laneX => {
                 const col = (z.twoWay && laneX === -0.48) ? "#f5b942" : z.laneCol;
                 poly(x1 + w1 * laneX - lw1, py1, x1 + w1 * laneX + lw1, py1, x2 + w2 * laneX + lw2, py2, x2 + w2 * laneX - lw2, py2, col);
@@ -2224,7 +2234,8 @@
             }
           }
 
-          // Pass 3: Props & traffic cars back-to-front
+          // Pass 3: Props & traffic cars back-to-front (smoothly interpolated + horizon fade)
+          const farZ = DRAW_DISTANCE * SEGMENT_LENGTH;
           for (let i = visible.length - 1; i >= 0; i--) {
             const seg = visible[i];
             for (let s = 0; s < seg.sprites.length; s++) {
@@ -2235,7 +2246,15 @@
             for (let c = 0; c < traffic.length; c++) {
               const car = traffic[c];
               if (car.z >= segZMin && car.z < segZMax) {
-                drawTrafficCar(car, seg.p1.screen.x + car.offset * seg.p1.screen.w, seg.p1.screen.y, seg.p1.screen.scale, ZONES[seg.zoneIdx].night);
+                const t = (car.z - segZMin) / SEGMENT_LENGTH;
+                const cx = seg.p1.screen.x + (seg.p2.screen.x - seg.p1.screen.x) * t;
+                const cy = seg.p1.screen.y + (seg.p2.screen.y - seg.p1.screen.y) * t;
+                const cw = seg.p1.screen.w + (seg.p2.screen.w - seg.p1.screen.w) * t;
+                const cs = seg.p1.screen.scale + (seg.p2.screen.scale - seg.p1.screen.scale) * t;
+                const dz = car.z - player.z;
+                // Smooth fade in out of the horizon so cars never flash/pop when spawning
+                const alpha = Math.max(0, Math.min(1, (farZ * 0.96 - dz) / (farZ * 0.18)));
+                drawTrafficCar(car, cx + car.offset * cw, cy, cs, ZONES[seg.zoneIdx].night, alpha);
               }
             }
           }
