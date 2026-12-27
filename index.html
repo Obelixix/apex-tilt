@@ -1343,7 +1343,7 @@
       const LANE_CENTERS = [-0.72, -0.24, 0.24, 0.72]; // 4 clean lanes
       const CAMERA_HEIGHT = 1520;
       const CAMERA_DEPTH = 0.78;
-      const MAX_SPEED = 11800; // Readable high-speed highway feel
+      const MAX_SPEED = 15800; // Fast Quickdrive-style highway pace
       const ZONE_LEN_KM = 1.8;
 
       const segments = [];
@@ -1415,10 +1415,10 @@
 
       // ---------- Traffic Vehicles ----------
       const TRAFFIC_TYPES = [
-        { kind: "sedan", w: 0.29, h: 0.56, spd: [0.34, 0.46], colors: ["#d9e0e6", "#2b4560", "#8b2f2f", "#455a64", "#c8a96a"] },
-        { kind: "suv",   w: 0.31, h: 0.68, spd: [0.30, 0.40], colors: ["#2e3a42", "#596e62", "#f1f3f5", "#6d4c41"] },
-        { kind: "van",   w: 0.33, h: 0.84, spd: [0.24, 0.33], colors: ["#e8edf2", "#34597c", "#c95b3c"] },
-        { kind: "coupe", w: 0.28, h: 0.50, spd: [0.42, 0.54], colors: ["#d93c28", "#2268a8", "#e5a627", "#1e2730"] }
+        { kind: "sedan", w: 0.29, h: 0.56, spd: [0.24, 0.34], colors: ["#d9e0e6", "#2b4560", "#8b2f2f", "#455a64", "#c8a96a"] },
+        { kind: "suv",   w: 0.31, h: 0.68, spd: [0.20, 0.29], colors: ["#2e3a42", "#596e62", "#f1f3f5", "#6d4c41"] },
+        { kind: "van",   w: 0.33, h: 0.84, spd: [0.16, 0.24], colors: ["#e8edf2", "#34597c", "#c95b3c"] },
+        { kind: "coupe", w: 0.28, h: 0.50, spd: [0.30, 0.40], colors: ["#d93c28", "#2268a8", "#e5a627", "#1e2730"] }
       ];
 
       let traffic = [];
@@ -1447,7 +1447,7 @@
             c.laneIdx === laneIdx && (c.oncoming !== oncoming || Math.abs(c.z - nextSpawnZ) < 3400)
           );
           if (nearbyAny.length < 2 && laneClear) {
-            const worldSpeed = (oncoming ? -spdNorm * 0.68 : spdNorm) * MAX_SPEED;
+            const worldSpeed = (oncoming ? -spdNorm * 0.92 : spdNorm) * MAX_SPEED;
             traffic.push({
               z: nextSpawnZ,
               laneIdx,
@@ -1560,7 +1560,7 @@
         player.x = 0.24;
         player.z = 0;
         player.distKm = 0;
-        player.speed = MAX_SPEED * 0.18; // Rolling highway launch!
+        player.speed = MAX_SPEED * 0.26; // Rolling highway launch!
         player.rpm = 0.28;
         player.gear = 1;
         player.steerVisual = 0;
@@ -1726,7 +1726,7 @@
         }
 
         const speedNorm = player.speed / MAX_SPEED;
-        const accel = MAX_SPEED * 0.34;
+        const accel = MAX_SPEED * 0.42;
         const brakeDecel = MAX_SPEED * 0.68;
         const coast = MAX_SPEED * 0.11;
 
